@@ -39,6 +39,7 @@ Check-only commands for the gate. **When** is `always`, a path condition, or `re
 - **Preview deployments share the production `DATABASE_URL`** (per the project's deploy notes; not visible in the repo). Preview runs use test-mode Stripe keys, and Stripe webhooks cannot reach preview URLs.
 - **The Stripe webhook is registered at `https://www.ezeval.app/api/stripe/webhook`.** The apex host 308-redirects and Stripe does not follow webhook redirects, so the route path must not move.
 - **Billing is optional at runtime:** with `STRIPE_SECRET_KEY` or `STRIPE_PRICE_ID` unset, `billingEnabled()` is false and the app runs fully unlocked. Both states must keep working.
+- **`src/lib/server/sheets.test.ts` needs `DATABASE_URL` set** (any non-empty value; `src/lib/server/db/index.ts` throws at import without it and the Neon HTTP client opens no connection then). A range worktree has no `.env`, so a gate failure from its absence is not the change's fault.
 - **Nominatim** (`src/lib/server/geocode.ts`) is a free service with a fair-use limit of about one request a second and a required `User-Agent`; calls must stay best-effort with a timeout.
 
 ## Risk map
@@ -100,7 +101,7 @@ Reference: `.claude/skills/deep-review/references/security-reviewer.md`
 
 ### quality-reviewer: money and pricing
 
-Paths: `src/lib/pricing/**`, `src/routes/app/evaluate/**`, `src/routes/app/evaluations/**`, `src/routes/app/sheets/**`, `src/routes/app/settings/**`
+Paths: `src/lib/pricing/**`, `src/routes/app/evaluate/**`, `src/routes/app/evaluations/**`, `src/routes/app/sheets/**`, `src/routes/app/settings/**`, `src/lib/server/sheets.ts`, `src/lib/server/provision.ts`
 
 - Warning: money handled as a float or a dollar string past the input parser; every amount is integer cents, and user input goes through `parseDollarsToCents`.
 - Warning: a tax rate stored or computed as a percent or a float instead of integer milli-percent, or taxes compounded instead of applied in parallel on one base.
@@ -109,4 +110,4 @@ Paths: `src/lib/pricing/**`, `src/routes/app/evaluate/**`, `src/routes/app/evalu
 
 Paths: `src/lib/server/db/schema.ts`
 
-- Warning: a column rename, drop, or `NOT NULL` without a default. `drizzle-kit push` applies it to the live database the deployed code still reads, so it needs an expand and contract plan in the change.
+- Warning: a `NOT NULL` column with no default. `drizzle-kit push` applies it straight to the live database the deployed code still reads, so existing rows and the old code break; it needs a default or an expand and contract plan in the change.
