@@ -2,14 +2,14 @@
 name: deep-review
 description: Deep review of a branch or range in EzEval (SvelteKit 2 on Vercel), sized to what changed. Use when the user says "/deep-review", "review my branch", "review dev before the PR", or "is this ready to merge".
 argument-hint: '[ref | a..b | #PR | working] [quick | full] [auto]'
-based-on: orc-review@1.22.0
-template: 4
-template-reviewed: 4
+based-on: orc-review@2.7.0
+template: 6
+template-reviewed: 6
 ---
 
 # Deep review: EzEval
 
-This is a project profile for orc-pack's `orc-review` skill. Invoke the `orc-review` skill with `$ARGUMENTS (profile: .claude/skills/deep-review/SKILL.md)` and run its workflow with the profile below. Edit only the profile; the workflow lives in `orc-review` and updates with the pack. The pack's generic lanes are the base; **Repo lanes** adds this project's specialists only where the base is thin.
+This is a project profile for orc-pack's `orc-review` skill. First check that this repo's own `.claude/` holds `skills/orc-review/SKILL.md`, `skills/orc/references/standards/`, and, in `agents/`, every generic lane `orc-review` dispatches (`quality-reviewer`, `security-reviewer`, `architecture-reviewer`, `ui-reviewer`, `test-coverage-reviewer`, `comment-reviewer`, `fallow`, `usages`, `verifier`, `lint`, `typecheck`, and `test`). When any is missing, even if `~/.claude/` or a plugin has it, stop: name the missing pieces, say the fix is `/orc-review update`, which installs them at project scope to commit with this profile, and run no lanes. Never run a partial review. Otherwise invoke the `orc-review` skill with `$ARGUMENTS (profile: .claude/skills/deep-review/SKILL.md)` and run its workflow with the profile below. Edit only the profile; the workflow lives in `orc-review` and updates with the pack. The pack's generic lanes are the base; **Repo lanes** adds this project's specialists only where the base is thin.
 
 ## Stack
 
@@ -18,6 +18,8 @@ This is a project profile for orc-pack's `orc-review` skill. Invoke the `orc-rev
 - **Run locally:** `npm run dev` at `http://localhost:5173` (often lands on 5174 or later when another project holds 5173; read the port Vite prints)
 
 ## Checks
+
+Check-only commands for the gate. **When** is `always`, a path condition, or `remind` (the review never runs it; when the condition's paths change, `/fix` runs it after its fixes). The `install` row is the frozen install orc-review runs inside a range's worktree, never a link to another checkout's install.
 
 | Check     | Command                   | When                                                                                        |
 | --------- | ------------------------- | ------------------------------------------------------------------------------------------- |
@@ -40,6 +42,8 @@ This is a project profile for orc-pack's `orc-review` skill. Invoke the `orc-rev
 - **Nominatim** (`src/lib/server/geocode.ts`) is a free service with a fair-use limit of about one request a second and a required `User-Agent`; calls must stay best-effort with a timeout.
 
 ## Risk map
+
+Each row tells orc-review which surface a path is, and a path may sit in several rows (an auth endpoint is both Trust boundary and Server); the lanes come from orc-review's rules for every surface a changed file touches. **Surface** is one of orc-review's nine (Docs, Comments, Tests, UI, Logic, Server, Data, Trust boundary, Config and infra), optionally with a label in parentheses, for example `Server (API contract)`. A labelled row only attaches its repo lanes to those paths and never classifies them, so the generic lanes are unaffected. **Extra lanes** names repo lanes that run on top when a row matches. A path no row matches is classified by the generic rules. Paths are globs that exist in this repo, except a framework file convention the repo hasn't used yet, marked `(none yet)`; write `None` in a row that doesn't apply, with the reason. A row never hides Logic: a file whose hunks change behavior is also Logic, whatever rows match it.
 
 | Surface          | Paths                                                                                                                                                                                                                                                                                                                                                                                                              | Extra lanes |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |

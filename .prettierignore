@@ -8,3 +8,32 @@ bun.lockb
 # Miscellaneous
 /static/
 /drizzle/
+
+# orc-pack files: kept identical to the kit, so the formatter leaves them alone
+/.claude/skills/do/
+/.claude/skills/fix/
+/.claude/skills/issues/
+/.claude/skills/orc/
+/.claude/skills/orc-review/
+/.claude/skills/retro/
+/.claude/skills/shipcheck/
+/.claude/skills/tiedown/
+/.claude/skills/triage/
+/.claude/skills/update-orc/
+/.claude/agents/architecture-reviewer.md
+/.claude/agents/comment-reviewer.md
+/.claude/agents/dependency-vetter.md
+/.claude/agents/fallow.md
+/.claude/agents/issue-auditor.md
+/.claude/agents/lint.md
+/.claude/agents/orc-updater.md
+/.claude/agents/quality-reviewer.md
+/.claude/agents/security-reviewer.md
+/.claude/agents/setup-auditor.md
+/.claude/agents/skill-vetter.md
+/.claude/agents/test-coverage-reviewer.md
+/.claude/agents/test.md
+/.claude/agents/typecheck.md
+/.claude/agents/ui-reviewer.md
+/.claude/agents/usages.md
+/.claude/agents/verifier.md

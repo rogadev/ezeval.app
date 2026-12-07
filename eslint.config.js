@@ -10,6 +10,21 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
+	{
+		// orc-pack files are kept identical to the kit, so lint leaves them alone.
+		ignores: [
+			'.claude/skills/do/',
+			'.claude/skills/fix/',
+			'.claude/skills/issues/',
+			'.claude/skills/orc/',
+			'.claude/skills/orc-review/',
+			'.claude/skills/retro/',
+			'.claude/skills/shipcheck/',
+			'.claude/skills/tiedown/',
+			'.claude/skills/triage/',
+			'.claude/skills/update-orc/'
+		]
+	},
 	js.configs.recommended,
 	ts.configs.recommended,
 	svelte.configs.recommended,
