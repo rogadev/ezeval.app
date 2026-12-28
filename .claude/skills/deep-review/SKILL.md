@@ -2,14 +2,14 @@
 name: deep-review
 description: Deep review of a branch or range in EzEval (SvelteKit 2 on Vercel), sized to what changed. Use when the user says "/deep-review", "review my branch", "review dev before the PR", or "is this ready to merge".
 argument-hint: '[ref | a..b | #PR | working] [quick | full] [auto]'
-based-on: orc-review@2.7.0
-template: 6
-template-reviewed: 6
+based-on: orc-review@2.12.0
+template: 9
+template-reviewed: 9
 ---
 
 # Deep review: EzEval
 
-This is a project profile for orc-pack's `orc-review` skill. First check that this repo's own `.claude/` holds `skills/orc-review/SKILL.md`, `skills/orc/references/standards/`, and, in `agents/`, every generic lane `orc-review` dispatches (`quality-reviewer`, `security-reviewer`, `architecture-reviewer`, `ui-reviewer`, `test-coverage-reviewer`, `comment-reviewer`, `fallow`, `usages`, `verifier`, `lint`, `typecheck`, and `test`). When any is missing, even if `~/.claude/` or a plugin has it, stop: name the missing pieces, say the fix is `/orc-review update`, which installs them at project scope to commit with this profile, and run no lanes. Never run a partial review. Otherwise invoke the `orc-review` skill with `$ARGUMENTS (profile: .claude/skills/deep-review/SKILL.md)` and run its workflow with the profile below. Edit only the profile; the workflow lives in `orc-review` and updates with the pack. The pack's generic lanes are the base; **Repo lanes** adds this project's specialists only where the base is thin.
+This is a project profile for orc-pack's `orc-review` skill. First check that this repo's own `.claude/` holds `skills/orc-review/SKILL.md`, `skills/orc/references/standards/`, and, in `agents/`, every generic lane `orc-review` dispatches (`quality-reviewer`, `security-reviewer`, `architecture-reviewer`, `ui-reviewer`, `test-coverage-reviewer`, `comment-reviewer`, `change-reviewer`, `fallow`, `usages`, `verifier`, `lint`, `typecheck`, and `test`). When any is missing, even if `~/.claude/` or a plugin has it, stop: name the missing pieces, say the fix is `/orc-review update`, which installs them at project scope to commit with this profile, and run no lanes. Never run a partial review. Otherwise invoke the `orc-review` skill with `$ARGUMENTS (profile: .claude/skills/deep-review/SKILL.md)` and run its workflow with the profile below. Edit only the profile; the workflow lives in `orc-review` and updates with the pack. The pack's generic lanes are the base; **Repo lanes** adds this project's specialists only where the base is thin.
 
 ## Stack
 
@@ -19,7 +19,7 @@ This is a project profile for orc-pack's `orc-review` skill. First check that th
 
 ## Checks
 
-Check-only commands for the gate. **When** is `always`, a path condition, or `remind` (the review never runs it; when the condition's paths change, `/fix` runs it after its fixes). The `install` row is the frozen install orc-review runs inside a range's worktree, never a link to another checkout's install.
+Check-only commands for the gate. **When** is `always`, a path condition, or `remind` (the review never runs it; when the condition's paths change, `/fix` runs it after its fixes, unless it's on **Never run**, loses data, spends money, or needs a person: then the report names it for you). The `install` row is the frozen install orc-review runs inside a range's worktree, never a link to another checkout's install.
 
 | Check     | Command                   | When                                                                                        |
 | --------- | ------------------------- | ------------------------------------------------------------------------------------------- |
@@ -29,12 +29,12 @@ Check-only commands for the gate. **When** is `always`, a path condition, or `re
 | test      | `npm test`                | always                                                                                      |
 | build     | `npm run build`           | remind: `vite.config.ts`, `package.json`, `src/hooks.server.ts`, `src/routes/**/+layout.ts` |
 
-**Never run:** `npm run format` (rewrites files), `npm run db:push`, `npm run db:migrate`, and `npm run db:generate` (the local `.env` points at the live Neon database), `npm run db:studio`.
+**Never run:** `npm run format` (rewrites files), `npm run db:push` and `npm run db:migrate` (they change the database the local `.env` points at, which is the live Neon one), `npm run db:generate` (writes migration files), `npm run db:studio` (opens an editor on that database).
 
 ## Platform constraints
 
 - **Vercel serverless functions on the Node.js runtime.** No route sets an Edge runtime. In-memory state is per instance and does not survive between requests; nothing may rely on a module-level cache for correctness.
-- **Neon over the HTTP driver** (`drizzle-orm/neon-http`, `src/lib/server/db/index.ts`): there are no interactive transactions. A multi-statement write is not atomic, so a change that needs all-or-nothing writes must order them so a partial failure leaves valid data.
+- **Neon over the HTTP driver** (`drizzle-orm/neon-http`, `src/lib/server/db/index.ts`): there are no interactive transactions (`db.transaction` throws), and separate awaited writes are not atomic. A change that needs all-or-nothing writes uses `db.batch([...])`, which runs in one non-interactive transaction, or, when a statement needs an earlier one's result, orders the writes so a partial failure leaves valid data.
 - **Schema changes ship by `drizzle-kit push`,** not migrations; there is no `drizzle/` directory. A column rename or drop in `schema.ts` is applied to the live database directly, so it must be safe for the code that is still deployed.
 - **Preview deployments share the production `DATABASE_URL`** (per the project's deploy notes; not visible in the repo). Preview runs use test-mode Stripe keys, and Stripe webhooks cannot reach preview URLs.
 - **The Stripe webhook is registered at `https://www.ezeval.app/api/stripe/webhook`.** The apex host 308-redirects and Stripe does not follow webhook redirects, so the route path must not move.
@@ -68,9 +68,9 @@ Paths left out of the diff the reviewers read: `static/**` (binary images and `r
 ## Architecture
 
 - **Server-rendered app with no API layer.** Everything under `/app` is a `+page.server.ts` `load` or form action; the only `+server.ts` routes are the Stripe webhook and the prerendered `sitemap.xml`. `/` and the `(marketing)` and `(legal)` groups are prerendered.
-- **Every `/app` server `load` and action starts with `requireUser`, `requireAdmin`, or `requireOwner`** (`src/lib/server/guard.ts`) and filters every query by `user.businessId`. Form actions do not run the layout `load`, so the guard in `app/+layout.server.ts` never protects an action.
-- **Domain logic lives in `src/lib/server/`** (provisioning, sheet editing, billing, geocoding, metrics) and **pure logic in `src/lib/pricing/` and `src/lib/routing/`**, which import nothing server-only and are shared with the client.
-- **Pricing is computed on the server only, from DB truth** (`src/lib/pricing/engine.ts`). The client tap UI posts metrics (button ids and quantities). The one client-side pricing call is the marketing `TapDemo.svelte`, which prices the public `SAMPLE_SHEET`, never a tenant's sheet.
+- **Every `/app` server `load` and action that touches data starts with `requireUser`, `requireAdmin`, or `requireOwner`** (`src/lib/server/guard.ts`) and scopes its queries to `user.businessId`: directly in the `where`, or by an id already read from a row checked against the business in the same request. `/app/admin` is the exception, behind `requireOwner`. Form actions do not run the layout `load`, so the guard in `app/+layout.server.ts` never protects an action.
+- **Domain logic lives in `src/lib/server/`** (provisioning, sheet editing, billing, geocoding, metrics) and **pure logic in `src/lib/pricing/` and `src/lib/routing/`**, which import nothing server-only. The client also imports `src/lib/pricing/`; only the map page's server code uses `src/lib/routing/`.
+- **Saved evaluations are priced on the server only, from DB truth** (`src/lib/pricing/engine.ts`). The client tap UI posts metrics (button ids and quantities). Two places calculate a price in the browser, for display only: the marketing `TapDemo.svelte`, on the public `SAMPLE_SHEET`, and the admin-only `liveTotalCents` in `src/routes/app/evaluate/[sheetId]/+page.svelte`, which repeats the engine's setup-fee and minimum rules by hand and is never saved.
 - **Money is integer cents** (`parseDollarsToCents` in `src/lib/pricing/money.ts`), **tax rates are integer milli-percent**, and taxes apply in parallel on one base, never compounded.
 - **Input validation is hand-written,** not a schema library: actions parse `FormData` themselves and return `fail(status, data)` on bad input. The playbook's "validated by the repo's schema library" means these parsers here; adding a schema library is not a fix to suggest per finding.
 - **Tests sit beside the code they cover** (`*.test.ts` next to the module) and run in one Vitest `server` project under Node. There are no component or browser tests.
@@ -111,3 +111,13 @@ Paths: `src/lib/pricing/**`, `src/routes/app/evaluate/**`, `src/routes/app/evalu
 Paths: `src/lib/server/db/schema.ts`
 
 - Warning: a `NOT NULL` column with no default. `drizzle-kit push` applies it straight to the live database the deployed code still reads, so existing rows and the old code break; it needs a default or an expand and contract plan in the change.
+
+## Report destination
+
+Save each report to `tmp/reviews/`, then record the review with the command below. The review fills in the angle brackets each time it runs, so they stay as they are here.
+
+```bash
+node .claude/skills/deep-review/scripts/ledger.mjs --from <merge base> --to <end sha> --verdict <ready|fixes|not-ready|incomplete> --blockers <n> --warnings <n> --nits <n> --report <saved report>
+```
+
+**Ready to merge** is `ready`, **Ready after small fixes** is `fixes`, **Not ready** is `not-ready`, and **Review incomplete** is `incomplete`.

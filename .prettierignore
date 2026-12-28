@@ -20,7 +20,9 @@ bun.lockb
 /.claude/skills/tiedown/
 /.claude/skills/triage/
 /.claude/skills/update-orc/
+/.claude/skills/deep-review/scripts/ledger.mjs
 /.claude/agents/architecture-reviewer.md
+/.claude/agents/change-reviewer.md
 /.claude/agents/comment-reviewer.md
 /.claude/agents/dependency-vetter.md
 /.claude/agents/fallow.md
